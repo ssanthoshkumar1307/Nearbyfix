@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEARBY FIX</title>
+  <style>
+    body{font-family:Arial,sans-serif;background:#f4f6f8;}
+    .form-container{max-width:800px;margin:30px auto;background:#fff;border-radius:15px;padding:30px;box-shadow:0 10px 25px rgba(0,0,0,0.15);}
+    form h2{color:rgb(250,30,9);text-align:center;}
+    .form-row{display:flex;gap:20px;margin-bottom:15px;}
+    form select,form input[type="file"],form textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #ccc;}
+    .banner{width:100%;height:250px;object-fit:cover;}
+    button{background:plum;border:none;border-radius:5px;padding:10px 20px;cursor:pointer;font-weight:bold;}
+    button:hover{background:rgb(220,140,220);}
+  </style>
+</head>
+<body>
+<img src="https://i.postimg.cc/QdCSmfyn/nearby-fix.png" alt="NEARBY_FIX" class="banner">
+<h1 style="color:darkgreen;text-align:center;font-family:'Arial Black',sans-serif;letter-spacing:3px;">NEARBY FIX</h1>
+<p style="text-align:center;font-family:'Trebuchet MS',sans-serif;font-size:13px;color:gray;padding-left:150px;margin-top:-26px;">~Choose your nearby service provider</p>
+
+<div class="form-container">
+  <form id="repairForm">
+    <h2>Submit a Repair Request</h2>
+    <div class="form-row">
+      <select id="appli" title="Select Appliances">
+        <option value="">APPLIANCES</option>
+        <option>Refrigerator</option>
+        <option>Washing Machine</option>
+        <option>Air Conditioner</option>
+        <option>Water Purifier</option>
+        <option>Microwave Oven</option>
+      </select>
+      <select id="ele" title="Select Electronics">
+        <option value="">ELECTRONICS</option>
+        <option>Television</option>
+        <option>Phone</option>
+        <option>Tablet</option>
+        <option>Laptop</option>
+        <option>Desktop</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <select id="hu" title="Select Household Utility">
+        <option value="">HOUSEHOLD UTILITIES</option>
+        <option>Fan</option>
+        <option>Mixer</option>
+        <option>Grinder</option>
+        <option>Induction Stove</option>
+        <option>Gas Stove</option>
+      </select>
+      <select id="vhe" title="Select Vehicle">
+        <option value="">VEHICLES</option>
+        <option>Bike</option>
+        <option>Car</option>
+        <option>E-vehicles</option>
+        <option>Scooter</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <select id="plu" title="Select Plumbing">
+        <option value="">PLUMBING</option>
+        <option>Taps</option>
+        <option>Pipes</option>
+        <option>Sink</option>
+      </select>
+      <select id="elec" title="Select Electrical">
+        <option value="">ELECTRICAL</option>
+        <option>Wiring</option>
+        <option>Switches</option>
+        <option>Light</option>
+      </select>
+    </div>
+
+    <label><b>Upload an Image</b></label>
+    <input type="file" id="image" accept="image/*">
+    <label><b>Description</b></label>
+    <textarea id="des" rows="3" placeholder="Type issue..."></textarea>
+
+    <div style="text-align:center;margin-top:20px;">
+      <button type="button" onclick="submitted()">SUBMIT REQUEST</button>
+      <button type="button" id="logoutBtn" style="background:#ff6b6b;">Logout</button>
+    </div>
+  </form>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-storage.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCLX1DeM-4ENQmFQ5lpuxMqvnJAeOjJ_DU",
+  authDomain: "near-by-fix.firebaseapp.com",
+  projectId: "near-by-fix",
+  storageBucket: "near-by-fix.appspot.com",
+  messagingSenderId: "189798758701",
+  appId: "1:189798758701:web:9e1f43ca6a847c9892bba4",
+  measurementId: "G-GGBS9R37SB"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+const storage = getStorage(app);
+
+let citizenName = sessionStorage.getItem("citizenName") || "Anonymous";
+
+// Check user auth
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    alert("You must log in first!");
+    window.location.href = "citizenlogin.html";
+  } else {
+    citizenName = user.displayName || citizenName;
+  }
+});
+
+// Logout
+document.getElementById("logoutBtn").addEventListener("click", () => {
+  signOut(auth).then(() => {
+    alert("You have been logged out!");
+    window.location.href = "citizenlogin.html";
+  });
+});
+
+// Submit complaint
+window.submitted = async function() {
+  const dropdowns = ['appli','ele','hu','vhe','plu','elec'];
+  let category = '';
+  let profession = '';
+
+  for (let id of dropdowns) {
+    const value = document.getElementById(id).value;
+    if (value && !["APPLIANCES","ELECTRONICS","HOUSEHOLD UTILITIES","VEHICLES","PLUMBING","ELECTRICAL"].includes(value)) {
+      category = value;
+      if(id === "plu") profession = "Plumber";
+      else if(id === "elec") profession = "Electrician";
+      else if(id === "appli") profession = "Appliance Repair";
+      else if(id === "ele") profession = "Electronics Repair";
+      else if(id === "hu") profession = "Household Utility";
+      else if(id === "vhe") profession = "Vehicle Repair";
+      break;
+    }
+  }
+
+  const description = document.getElementById('des').value.trim();
+  const file = document.getElementById('image').files[0];
+
+  if (!category) { alert("Please select a service category before submitting!"); return; }
+  if (!description) { alert("Please enter a description before submitting!"); return; }
+
+  let imageURL = "No image";
+  if (file) {
+    try {
+      const storageRef = ref(storage, `complaints/${Date.now()}_${file.name}`);
+      await uploadBytes(storageRef, file);
+      imageURL = await getDownloadURL(storageRef);
+    } catch (e) {
+      console.error("Image upload failed:", e);
+      alert("Image upload failed. Submitting without image.");
+    }
+  }
+
+  try {
+    await addDoc(collection(db, "complaints"), {
+      citizenName: citizenName,
+      category: category,
+      profession: profession,
+      text: description,
+      image: imageURL,  // ✅ Stores download URL now
+      status: "Pending",
+      timestamp: serverTimestamp()
+    });
+
+    alert("✅ Your complaint has been submitted successfully!");
+    document.getElementById("repairForm").reset();
+  } catch (error) {
+    console.error("Error submitting:", error);
+    alert("❌ Error submitting complaint. Check console for details.");
+  }
+};
+</script>
+</body>
+</html>
